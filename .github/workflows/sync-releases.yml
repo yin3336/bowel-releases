@@ -2,7 +2,7 @@ name: Sync latest bowel release
 
 on:
   schedule:
-    - cron: '0 2 * * *'  # daily 02:00 UTC = 10:00 Beijing
+    - cron: '0 2 * * *'
   workflow_dispatch:
 
 permissions:
@@ -20,14 +20,10 @@ jobs:
           set -euo pipefail
           SRC="21stware/bowel"
           DST="${GITHUB_REPOSITORY}"
-
           TAG=$(gh release view --repo "$SRC" --json tagName --jq '.tagName')
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "upstream latest: $TAG"
-
           if gh release view "$TAG" --repo "$DST" >/dev/null 2>&1; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
-            echo "already synced: $TAG"
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
@@ -49,10 +45,8 @@ jobs:
           set -euo pipefail
           TAG="${{ steps.upstream.outputs.tag }}"
           DST="${GITHUB_REPOSITORY}"
-          BODY=$(gh release view "$TAG" --repo "21stware/bowel" --json body --jq '.body')
-
-          gh release create "$TAG" --repo "$DST" --title "bowel $TAG" --notes "$BODY" release-assets/*
-          echo "created release $TAG with $(find release-assets -type f | wc -l) assets"
+          NOTES="ok"
+          gh release create "$TAG" --repo "$DST" --title "bowel $TAG" --notes "$NOTES" release-assets/*
 
       - name: Keep only the latest release
         env:
@@ -61,10 +55,8 @@ jobs:
           set -euo pipefail
           TAG="${{ steps.upstream.outputs.tag }}"
           DST="${GITHUB_REPOSITORY}"
-
           gh release list --repo "$DST" --limit 100 --json tagName --jq '.[].tagName' | while read -r old; do
             if [ "$old" != "$TAG" ]; then
-              echo "deleting old release: $old"
               gh release delete "$old" --repo "$DST" --yes --cleanup-tag || true
             fi
           done
